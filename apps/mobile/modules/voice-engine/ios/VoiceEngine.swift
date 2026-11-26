@@ -29,7 +29,7 @@ final class VoiceEngine {
       onTranscript: { text in emit("onTranscript", ["text": text]) },
       onError: { code, message in emit("onError", ["code": code, "message": message]) }
     )
-    speaker = SystemSpeaker(engine: audio, queue: queue) { id in
+    speaker = SystemSpeaker(engine: audio, queue: queue, locale: locale) { id in
       emit("onUtteranceFinished", ["id": id])
     }
   }
@@ -75,6 +75,9 @@ final class VoiceEngine {
       let input = audio.inputNode
       try input.setVoiceProcessingEnabled(true)
       speaker.attach()
+      if let choice = speaker.selectedVoice {
+        emit("onVoiceSelected", choice.description)
+      }
 
       input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buffer, _ in
         // Tap buffers are reused by the system; copy before leaving the callback.

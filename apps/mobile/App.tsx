@@ -2,7 +2,7 @@ import { type Phase, type VoiceEngine, VoiceSessionController } from '@pa/voice-
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { NativeVoiceEngine, isNativeVoiceEngineAvailable } from './modules/voice-engine';
+import { NativeVoiceEngine, type VoiceInfo, bestNativeVoice, isNativeVoiceEngineAvailable } from './modules/voice-engine';
 import { DevVoiceEngine } from './src/voice/devEngine';
 import { WebSocketTransport } from './src/voice/transport';
 
@@ -24,6 +24,8 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const controllerRef = useRef<VoiceSessionController>(null);
   const devEngineRef = useRef<DevVoiceEngine>(null);
+  // Before the first session this is what a session would pick; afterwards, what it did pick.
+  const [voice, setVoice] = useState<VoiceInfo | null>(() => bestNativeVoice());
 
   useEffect(() => {
     const append = (line: string) => setLog((lines) => [...lines, line]);
@@ -35,6 +37,7 @@ export default function App() {
       const native = new NativeVoiceEngine();
       native.onTranscript((text) => text && append(`You: ${text}`));
       native.onUtteranceFinished((text) => append(`Cally: ${text}`));
+      native.onVoiceSelected(setVoice);
       native.onError((error) => append(`[${error.code}] ${error.message}`));
       dispose = () => native.dispose();
       engine = native;
@@ -70,6 +73,13 @@ export default function App() {
       <Text style={styles.status}>
         Server: {connection} · Session: {phase} · Voice: {isNativeVoiceEngineAvailable ? 'native' : 'typed (dev)'}
       </Text>
+      {voice && (
+        <Text style={styles.status}>
+          Speaking as {voice.name} ({voice.language}, {voice.quality})
+          {voice.quality !== 'premium' &&
+            '. For a better voice, download a Premium voice in Settings › Accessibility › Spoken Content › Voices.'}
+        </Text>
+      )}
       <Button
         title={active ? 'End session' : 'Start session'}
         disabled={connection !== 'open'}

@@ -5,12 +5,23 @@ type NativeEvents = {
   onSpeechStart(): void;
   onTranscript(event: { text: string }): void;
   onUtteranceFinished(event: { id: number }): void;
+  /** iOS only: which system voice this session speaks with. */
+  onVoiceSelected(event: VoiceInfo): void;
   onError(event: VoiceEngineError): void;
 };
 
 export interface VoiceEngineError {
   code: string;
   message: string;
+}
+
+/** A system text-to-speech voice. `quality` follows Apple's tiers; the user downloads
+ *  Enhanced and Premium voices in Settings › Accessibility › Spoken Content › Voices. */
+export interface VoiceInfo {
+  identifier: string;
+  name: string;
+  language: string;
+  quality: 'default' | 'enhanced' | 'premium';
 }
 
 declare class CallyVoiceEngineModule extends NativeModule<NativeEvents> {
@@ -21,12 +32,23 @@ declare class CallyVoiceEngineModule extends NativeModule<NativeEvents> {
   stop(): void;
   speak(id: number, text: string): void;
   stopSpeaking(): void;
+  /** iOS only. The voice a session for `locale` would use now; null if none is installed. */
+  bestVoice?(locale: string | null): VoiceInfo | null;
 }
 
 // Null in Expo Go and in any build made before the module was added.
 const native = requireOptionalNativeModule<CallyVoiceEngineModule>('CallyVoiceEngine');
 
 export const isNativeVoiceEngineAvailable = native != null;
+
+/**
+ * The system voice Cally would speak with for `locale`, or null where the platform does not
+ * report one (Android, Expo Go). Use it to prompt for a Premium voice download when the
+ * quality is only 'default'.
+ */
+export function bestNativeVoice(locale: string | null = null): VoiceInfo | null {
+  return native?.bestVoice?.(locale) ?? null;
+}
 
 /** The real on-device voice engine, adapted to the interface the session controller uses. */
 export class NativeVoiceEngine implements VoiceEngine {
@@ -92,6 +114,11 @@ export class NativeVoiceEngine implements VoiceEngine {
         cb(text);
       }),
     );
+  }
+
+  /** Fires when a session starts, with the voice it will use (iOS only). */
+  onVoiceSelected(cb: (voice: VoiceInfo) => void): void {
+    this.subscriptions.push(this.module.addListener('onVoiceSelected', cb));
   }
 
   onError(cb: (error: VoiceEngineError) => void): void {

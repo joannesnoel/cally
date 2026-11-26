@@ -15,7 +15,7 @@ class CallyVoiceEngineModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CallyVoiceEngine")
 
-    Events("onSpeechStart", "onTranscript", "onUtteranceFinished", "onError")
+    Events("onSpeechStart", "onTranscript", "onUtteranceFinished", "onVoiceSelected", "onError")
 
     AsyncFunction("requestPermissions") { promise: Promise ->
       val permissions = appContext.permissions ?: throw Exceptions.AppContextLost()

@@ -3,7 +3,9 @@
 Cally is a personal assistant you talk to hands-free on your phone. The name is short for
 Calliope, the Greek muse of eloquence. Speech recognition, voice activity detection and
 text-to-speech run on the device; the backend only handles text. Cally speaks with the phone's built-in system voice (iOS `AVSpeechSynthesizer`,
-Android `TextToSpeech`); bundled neural voices are a possible later upgrade, not the default.
+Android `TextToSpeech`); on iOS it uses the best voice installed for the language, so download a
+Premium voice in Settings › Accessibility › Spoken Content › Voices for the best result. Bundled
+neural voices are a possible later upgrade, not the default.
 
 See [docs/architecture.md](docs/architecture.md) for the design and open questions.
 

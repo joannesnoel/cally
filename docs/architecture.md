@@ -87,6 +87,11 @@ The JS-facing contract is `VoiceEngine` in `packages/voice-session/src/controlle
   platform allows it: on iOS by asking the synthesizer for audio buffers instead of direct
   playback; on Android either by capturing the synthesized audio or by letting `TextToSpeech`
   play with voice-communication audio attributes (to be settled in the device spike).
+  On iOS the compact voice is used unless the utterance names a better one, so the engine
+  picks the highest-quality voice installed for the language (Apple's Premium and Enhanced
+  tiers, which the user downloads in Settings › Accessibility › Spoken Content › Voices; an app
+  cannot start that download) and tells the app which voice it chose so it can suggest the
+  download. Siri's own voices are not available to apps.
   Sentences are queued as they stream in; `stopSpeaking` must silence output immediately.
   `onUtteranceFinished` reports what was actually played, which is how the server learns what
   the user heard before an interruption.
@@ -105,7 +110,7 @@ the app whenever it is present in the build; Expo Go falls back to the typed-tex
 | Echo-cancelled capture | `AudioRecord` `VOICE_COMMUNICATION` + `AcousticEchoCanceler` + `NoiseSuppressor`, communication mode, loudspeaker unless a headset is connected | `AVAudioEngine` with voice processing on the input node |
 | Speech detection + endpointing | `Endpointer` (energy placeholder): 250 ms onset, 350 ms while Cally is speaking, 700 ms hangover, 600 ms pre-roll | Same logic |
 | STT | On-device `SpeechRecognizer` fed through a pipe (`EXTRA_AUDIO_SOURCE`); requires Android 13 | `SFSpeechRecognizer` with `requiresOnDeviceRecognition` |
-| TTS | `TextToSpeech` played directly with voice-communication attributes | `AVSpeechSynthesizer.write` buffers played through the shared `AVAudioEngine` |
+| TTS | `TextToSpeech` played directly with voice-communication attributes | `AVSpeechSynthesizer.write` buffers played through the shared `AVAudioEngine`; `VoiceSelection` picks the best installed voice for the language (Premium > Enhanced > compact) and reports it via `onVoiceSelected` / `bestVoice` |
 | Barge-in | Playback is stopped natively at speech onset, before JS is told | Same |
 | Build status | Compiles | **Never compiled** (no Mac available yet) |
 

@@ -7,11 +7,15 @@ import AVFoundation
 final class SystemSpeaker {
   private let engine: AVAudioEngine
   private let queue: DispatchQueue
+  private let locale: String?
   private let onFinished: (Int) -> Void
 
   private let player = AVAudioPlayerNode()
   private let synthesizer = AVSpeechSynthesizer()
   private var playerFormat: AVAudioFormat?
+  /// Best installed voice for `locale`, resolved when the session starts so a voice the
+  /// user downloaded since the last session is picked up. Nil falls back to the system default.
+  private var voice: AVSpeechSynthesisVoice?
 
   private var waiting: [(id: Int, text: String)] = []
   private var synthesizing = false
@@ -24,14 +28,20 @@ final class SystemSpeaker {
 
   var isSpeaking: Bool { synthesizing || !waiting.isEmpty || !unplayed.isEmpty }
 
-  init(engine: AVAudioEngine, queue: DispatchQueue, onFinished: @escaping (Int) -> Void) {
+  init(engine: AVAudioEngine, queue: DispatchQueue, locale: String?, onFinished: @escaping (Int) -> Void) {
     self.engine = engine
     self.queue = queue
+    self.locale = locale
     self.onFinished = onFinished
   }
 
+  /// The voice utterances will use, for reporting to the app. Set by `attach()`.
+  private(set) var selectedVoice: VoiceSelection.Choice?
+
   /// Call before the engine starts.
   func attach() {
+    selectedVoice = VoiceSelection.best(forLocale: locale)
+    voice = selectedVoice?.voice
     engine.attach(player)
     connect(format: AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1))
   }
@@ -65,8 +75,9 @@ final class SystemSpeaker {
     synthesizing = true
     unplayed[id] = 0
 
-    // No voice set: the utterance uses the system voice for the user's language.
     let utterance = AVSpeechUtterance(string: text)
+    // Without this the synthesizer uses the compact voice even when a Premium one is installed.
+    utterance.voice = voice
     synthesizer.write(utterance) { [weak self] buffer in
       guard let self, let pcm = buffer as? AVAudioPCMBuffer else { return }
       self.queue.async { self.handle(pcm, id: id, generation: current) }

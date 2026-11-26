@@ -8,7 +8,13 @@ public class CallyVoiceEngineModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CallyVoiceEngine")
 
-    Events("onSpeechStart", "onTranscript", "onUtteranceFinished", "onError")
+    Events("onSpeechStart", "onTranscript", "onUtteranceFinished", "onVoiceSelected", "onError")
+
+    // What a session for `locale` would speak with right now. Lets the app tell the user to
+    // download a Premium voice in Settings when only the compact one is installed.
+    Function("bestVoice") { (locale: String?) -> [String: Any]? in
+      VoiceSelection.best(forLocale: locale)?.description
+    }
 
     AsyncFunction("requestPermissions") { (promise: Promise) in
       AVAudioSession.sharedInstance().requestRecordPermission { microphone in
