@@ -1,0 +1,26 @@
+{
+  "name": "@pa/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fastify/websocket": "^11.0.0",
+    "@pa/protocol": "workspace:*",
+    "fastify": "^5.0.0",
+    "tsx": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.0",
+    "ws": "^8.0.0"
+  }
+}

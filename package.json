@@ -1,0 +1,12 @@
+{
+  "name": "personal-assistant",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "dev:api": "pnpm --filter @pa/api dev",
+    "dev:mobile": "pnpm --filter @pa/mobile start"
+  }
+}
