@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { StoredMessage } from '../conversations';
 import { type LlmProvider, RefusedError } from './provider';
 
-const SYSTEM_PROMPT = `You are a personal assistant in a live, hands-free voice conversation. \
+const SYSTEM_PROMPT = `You are Cally, a personal assistant in a live, hands-free voice conversation. \
 Everything you write is converted to speech on the user's phone, and the user's messages are \
 speech-recognition transcripts, so they may contain mis-heard words; infer the intended meaning.
 

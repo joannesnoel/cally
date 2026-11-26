@@ -1,12 +1,15 @@
-# Architecture
+# Cally architecture
+
+Cally (short for Calliope, the Greek muse of eloquence) is a personal assistant SaaS built
+around a hands-free voice conversation on the phone.
 
 Status: initial plan, 2026-11-26. Sections marked **Open** are decisions still to be made or
 validated on real devices.
 
 ## Product requirement that drives everything
 
-Inside an active session the user talks to the assistant hands-free: no push-to-talk, the
-assistant answers with on-device text-to-speech, and the user can interrupt it mid-sentence
+Inside an active session the user talks to Cally hands-free: no push-to-talk, Cally
+answers with on-device text-to-speech, and the user can interrupt it mid-sentence
 (barge-in). That requires four things to work at once on the phone:
 
 1. the microphone stays open for the whole session;
@@ -98,7 +101,7 @@ The JS-facing contract is `VoiceEngine` in `packages/voice-session/src/controlle
   Samsung, others) and some voices need a network connection; decide whether to require
   offline voices, and which route gives working echo cancellation.
 - Whether system voices are good enough, or the optional neural voice is worth adding.
-- Wake word when no session is active ("Hey …" from a locked phone) is **out of scope** for v1;
+- Wake word when no session is active ("Hey Cally" from a locked phone) is **out of scope** for v1;
   a session starts with one tap and is hands-free from then on.
 
 ## Session and conversation state
@@ -140,7 +143,8 @@ echo implementation for development and tests, and an in-memory `ConversationSto
 5. Subscriptions and billing, usage metering, rate limits.
 6. Deployment, observability, CI.
 
-**Open:** auth provider, hosting, and the default model (currently `claude-opus-5-5` at low
+**Open:** auth provider, hosting, the final bundle identifier (`com.personalassistant.cally`
+is a placeholder until a company domain is chosen), and the default model (currently `claude-opus-5-5` at low
 effort; measure time-to-first-sentence against cheaper, faster models before launch).
 
 ## Privacy position
