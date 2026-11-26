@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CallyVoiceEngineModule"]
+  },
+  "android": {
+    "modules": ["net.creativelogik.apps.cally.voiceengine.CallyVoiceEngineModule"]
+  }
+}

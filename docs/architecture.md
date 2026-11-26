@@ -28,8 +28,8 @@ does not give that, which is why the voice pipeline is our own native module.
 |---|---|---|
 | Mobile platform | React Native + Expo (development builds, not Expo Go), iOS and Android | One codebase and one language (TypeScript) across app, shared logic and backend; the audio pipeline is native either way |
 | Voice pipeline | A single native module, `VoiceEngine` (Swift + Kotlin), exposed to JS through one small interface | Echo cancellation needs capture and playback in the same audio session |
-| VAD | Silero VAD on-device, run on the echo-cancelled signal | Small, accurate, de-facto standard |
-| STT | On-device, behind the engine interface; default candidate is sherpa-onnx with a streaming or VAD-segmented model | Same behaviour on both platforms, no audio leaves the phone, no per-minute cost |
+| VAD | Target: Silero VAD on-device, run on the echo-cancelled signal. First implementation: an energy detector with an adaptive noise floor, behind the same seam | Silero is small, accurate and the de-facto standard; the placeholder gets real voice testing going with no model or runtime dependency |
+| STT | On-device only, behind the engine interface. First implementation: the platform's on-device recogniser (iOS `SFSpeechRecognizer`, Android `SpeechRecognizer`), fed our echo-cancelled audio; never falls back to cloud recognition. sherpa-onnx with a bundled model is the fallback if platform recognition proves inadequate | No model download or licensing by default (same reasoning as TTS), no audio leaves the phone, no per-minute cost |
 | TTS | The platform's built-in system TTS (iOS `AVSpeechSynthesizer`, Android `TextToSpeech`), driven by the engine. Bundled neural voices are an optional future upgrade, not the default | No model download, licensing or voice tuning to own; many languages for free; respects the voice the user already chose |
 | Turn-taking | Pure TypeScript state machine (`packages/voice-session`), shared and unit-tested | Conversation behaviour is testable without a device |
 | Device ↔ server | WebSocket carrying **text only** (`packages/protocol`) | Bidirectional (needed for interrupt), simple, cheap |
@@ -52,10 +52,12 @@ does not give that, which is why the voice pipeline is our own native module.
   higher-quality voice on every device, but it adds model download size, per-voice licensing
   review and quality tuning on mid-range phones. Deferred: it can be added later as an opt-in
   voice behind the same `speak` / `stopSpeaking` interface without changing anything else.
-- **Platform speech recognisers** (iOS Speech framework, Android `SpeechRecognizer`): free and
-  small, but behaviour differs per platform and per Android vendor, and Android's recogniser is
-  awkward for continuous listening. Kept as a possible per-platform implementation behind the
-  same interface.
+- **Bundled STT model as the default** (sherpa-onnx): identical behaviour on every device and
+  no dependency on what the phone ships, at the cost of a model download, a native library and
+  per-language model choices. Kept as the fallback behind the same interface. The platform
+  recognisers were chosen first because they need none of that; their known weaknesses are
+  that behaviour differs per platform and Android vendor, on-device language support depends
+  on the phone, and on Android feeding the recogniser our own audio requires Android 13.
 
 ## On-device voice engine
 
@@ -73,7 +75,8 @@ The JS-facing contract is `VoiceEngine` in `packages/voice-session/src/controlle
 
 - **Audio session.** iOS: `AVAudioEngine` with voice processing enabled on the input node and
   TTS played through the same engine. Android: `AudioRecord` with the `VOICE_COMMUNICATION`
-  source plus `AcousticEchoCanceler`, playback through `AudioTrack` in the same session.
+  source plus `AcousticEchoCanceler`, in communication audio mode, with TTS output tagged as
+  voice communication so the canceller treats it as the far-end signal.
 - **Barge-in.** `onSpeechStart` fires only after sustained speech (start around 200–300 ms) in
   the echo-cancelled signal, to avoid triggering on coughs or residual echo.
 - **Endpointing.** Start with a silence hangover (around 600–800 ms) after VAD speech end. A
@@ -84,20 +87,43 @@ The JS-facing contract is `VoiceEngine` in `packages/voice-session/src/controlle
   platform allows it: on iOS by asking the synthesizer for audio buffers instead of direct
   playback; on Android either by capturing the synthesized audio or by letting `TextToSpeech`
   play with voice-communication audio attributes (to be settled in the device spike).
-  Sentences are queued as they stream in; `stopSpeaking` must silence output immediately. `onUtteranceFinished` reports what was actually played, which is how the server
-  learns what the user heard before an interruption.
+  Sentences are queued as they stream in; `stopSpeaking` must silence output immediately.
+  `onUtteranceFinished` reports what was actually played, which is how the server learns what
+  the user heard before an interruption.
 - **Background.** iOS `audio` background mode and an Android foreground service of type
   `microphone` keep a session alive with the screen off (declared in `app.json`).
-- **Models** (VAD and STT only; system TTS needs none) are downloaded on first run, not
-  bundled in the app binary.
+- **Models.** None are needed today (system TTS, platform STT, energy VAD). If Silero VAD or
+  a bundled STT model is adopted, models are downloaded on first run, not bundled in the app.
+
+### Implementation status
+
+The module lives in `apps/mobile/modules/voice-engine` (a local Expo module) and is used by
+the app whenever it is present in the build; Expo Go falls back to the typed-text engine.
+
+| Piece | Android (Kotlin) | iOS (Swift) |
+|---|---|---|
+| Echo-cancelled capture | `AudioRecord` `VOICE_COMMUNICATION` + `AcousticEchoCanceler` + `NoiseSuppressor`, communication mode, loudspeaker unless a headset is connected | `AVAudioEngine` with voice processing on the input node |
+| Speech detection + endpointing | `Endpointer` (energy placeholder): 250 ms onset, 350 ms while Cally is speaking, 700 ms hangover, 600 ms pre-roll | Same logic |
+| STT | On-device `SpeechRecognizer` fed through a pipe (`EXTRA_AUDIO_SOURCE`); requires Android 13 | `SFSpeechRecognizer` with `requiresOnDeviceRecognition` |
+| TTS | `TextToSpeech` played directly with voice-communication attributes | `AVSpeechSynthesizer.write` buffers played through the shared `AVAudioEngine` |
+| Barge-in | Playback is stopped natively at speech onset, before JS is told | Same |
+| Build status | Compiles | **Never compiled** (no Mac available yet) |
+
+Nothing here has run on a phone yet. Known gaps: audio interruptions (phone calls) and route
+changes are not handled; no Android foreground service yet, so a session only survives while
+the app is in the foreground; speech that resumes while the previous utterance is still being
+recognised is dropped; if the platform recogniser ends an utterance before our endpointer
+does, the rest of that utterance is lost.
 
 **Open (needs a device spike before committing):**
 
 - Echo cancellation quality on loudspeaker across a range of Android devices. This is the
   largest technical risk. Fallback if it is poor on some hardware: duck or pause the mic-driven
   barge-in while speaking on those devices and require a slightly longer speech onset.
-- Which STT model: latency, accuracy and size trade off differently for streaming transducers
-  versus VAD-segmented offline models, and language coverage depends on the target markets.
+- Whether platform STT is good enough: on Android, whether vendors' recognisers accept
+  injected audio and which languages work on-device; on iOS, on-device language coverage.
+  If not, which bundled model to use instead.
+- Whether the energy detector is usable on loudspeaker or Silero is needed from the start.
 - System TTS on Android: voice quality and behaviour vary by installed engine (Google,
   Samsung, others) and some voices need a network connection; decide whether to require
   offline voices, and which route gives working echo cancellation.

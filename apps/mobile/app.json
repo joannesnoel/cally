@@ -13,7 +13,8 @@
         "NSMicrophoneUsageDescription": "Cally listens while a voice session is active so you can talk to it hands-free.",
         "UIBackgroundModes": [
           "audio"
-        ]
+        ],
+        "NSSpeechRecognitionUsageDescription": "Cally turns what you say into text on this device so it can answer you."
       }
     },
     "android": {
@@ -28,7 +29,8 @@
       "permissions": [
         "RECORD_AUDIO",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_MICROPHONE"
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "MODIFY_AUDIO_SETTINGS"
       ]
     },
     "web": {

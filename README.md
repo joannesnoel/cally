@@ -12,6 +12,7 @@ See [docs/architecture.md](docs/architecture.md) for the design and open questio
 | Path | What |
 |---|---|
 | `apps/mobile` | Expo / React Native app. Currently a development harness for the session loop |
+| `apps/mobile/modules/voice-engine` | Native voice engine (Kotlin + Swift): echo-cancelled capture, speech detection, on-device STT, system TTS |
 | `apps/api` | Fastify server: WebSocket voice endpoint, LLM streaming, conversation store |
 | `packages/protocol` | zod schemas for the app ↔ api messages |
 | `packages/voice-session` | Turn-taking state machine and controller (platform-neutral) |
@@ -33,6 +34,20 @@ pnpm dev:api
 pnpm dev:mobile    # then open on a simulator/emulator
 ```
 
-The mobile app does not capture or play audio yet. It drives the real session logic with a
-stand-in voice engine: typed text acts as recognised speech and replies appear on screen.
-Typing while a reply is "speaking" exercises barge-in.
+### Voice
+
+Real voice needs a development build, because the voice engine is a native module
+(`apps/mobile/modules/voice-engine`):
+
+```bash
+cd apps/mobile
+npx expo run:android   # needs the Android SDK; phone or emulator on Android 13+
+npx expo run:ios       # needs a Mac with Xcode
+```
+
+The native engine has not been run on a device yet, and the iOS half has never been
+compiled; see "Implementation status" in the architecture doc.
+
+Without the native module (for example in Expo Go) the app falls back to a stand-in engine:
+typed text acts as recognised speech and replies appear on screen. Typing while a reply is
+"speaking" exercises barge-in.

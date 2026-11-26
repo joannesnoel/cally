@@ -1,7 +1,8 @@
-import { type Phase, VoiceSessionController } from '@pa/voice-session';
+import { type Phase, type VoiceEngine, VoiceSessionController } from '@pa/voice-session';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { NativeVoiceEngine, isNativeVoiceEngineAvailable } from './modules/voice-engine';
 import { DevVoiceEngine } from './src/voice/devEngine';
 import { WebSocketTransport } from './src/voice/transport';
 
@@ -10,25 +11,46 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'ws://localhost:8787';
 const DEV_TOKEN = process.env.EXPO_PUBLIC_DEV_TOKEN ?? 'dev-token';
 
 /**
- * Development harness for the voice session loop. Uses DevVoiceEngine (typed text in,
- * on-screen text out) until the native voice engine replaces it.
+ * Development harness for the voice session loop.
+ *
+ * In a development build it uses the native voice engine (real microphone and speech).
+ * Where the native module is absent (Expo Go), it falls back to DevVoiceEngine: typed
+ * text in, on-screen text out.
  */
 export default function App() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [connection, setConnection] = useState<'connecting' | 'open' | 'closed'>('connecting');
   const [log, setLog] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
-  const session = useRef<{ engine: DevVoiceEngine; controller: VoiceSessionController }>(null);
+  const controllerRef = useRef<VoiceSessionController>(null);
+  const devEngineRef = useRef<DevVoiceEngine>(null);
 
   useEffect(() => {
-    const engine = new DevVoiceEngine((text) => setLog((lines) => [...lines, `Assistant: ${text}`]));
+    const append = (line: string) => setLog((lines) => [...lines, line]);
     const transport = new WebSocketTransport(API_URL, DEV_TOKEN, setConnection);
+
+    let engine: VoiceEngine;
+    let dispose = () => {};
+    if (isNativeVoiceEngineAvailable) {
+      const native = new NativeVoiceEngine();
+      native.onTranscript((text) => text && append(`You: ${text}`));
+      native.onUtteranceFinished((text) => append(`Cally: ${text}`));
+      native.onError((error) => append(`[${error.code}] ${error.message}`));
+      dispose = () => native.dispose();
+      engine = native;
+    } else {
+      const dev = new DevVoiceEngine((text) => append(`Cally: ${text}`));
+      devEngineRef.current = dev;
+      engine = dev;
+    }
+
     const controller = new VoiceSessionController(engine, transport);
     const unsubscribe = controller.subscribe((state) => setPhase(state.phase));
-    session.current = { engine, controller };
+    controllerRef.current = controller;
     return () => {
       controller.stop();
       unsubscribe();
+      dispose();
       transport.close();
     };
   }, []);
@@ -39,19 +61,19 @@ export default function App() {
     const text = draft.trim();
     if (!text) return;
     setLog((lines) => [...lines, `You: ${text}`]);
-    session.current?.engine.say(text);
+    devEngineRef.current?.say(text);
     setDraft('');
   }
 
   return (
     <View style={styles.container}>
       <Text style={styles.status}>
-        Server: {connection} · Session: {phase}
+        Server: {connection} · Session: {phase} · Voice: {isNativeVoiceEngineAvailable ? 'native' : 'typed (dev)'}
       </Text>
       <Button
         title={active ? 'End session' : 'Start session'}
         disabled={connection !== 'open'}
-        onPress={() => (active ? session.current?.controller.stop() : session.current?.controller.start())}
+        onPress={() => (active ? controllerRef.current?.stop() : controllerRef.current?.start())}
       />
       <ScrollView style={styles.log}>
         {log.map((line, index) => (
@@ -60,16 +82,18 @@ export default function App() {
           </Text>
         ))}
       </ScrollView>
-      <TextInput
-        style={styles.input}
-        value={draft}
-        onChangeText={setDraft}
-        onSubmitEditing={say}
-        editable={active}
-        placeholder={active ? 'Type what you would say…' : 'Start a session first'}
-        returnKeyType="send"
-        submitBehavior="submit"
-      />
+      {!isNativeVoiceEngineAvailable && (
+        <TextInput
+          style={styles.input}
+          value={draft}
+          onChangeText={setDraft}
+          onSubmitEditing={say}
+          editable={active}
+          placeholder={active ? 'Type what you would say…' : 'Start a session first'}
+          returnKeyType="send"
+          submitBehavior="submit"
+        />
+      )}
       <StatusBar style="auto" />
     </View>
   );
