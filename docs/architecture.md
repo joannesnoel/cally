@@ -36,6 +36,7 @@ does not give that, which is why the voice pipeline is our own native module.
 | Backend | Node + TypeScript, Fastify, one process to start | Shares protocol types with the app |
 | LLM | Claude via the Anthropic SDK, streamed; model set by `ASSISTANT_MODEL` | Token streaming lets TTS start on the first sentence |
 | Persistence | Postgres (not built yet; in-memory store behind an interface today) | |
+| App identifier | `net.creativelogik.apps.cally` for both the iOS bundle identifier and the Android package (final) | Must not change once the app is published to the stores |
 
 ### Alternatives considered
 
@@ -143,8 +144,7 @@ echo implementation for development and tests, and an in-memory `ConversationSto
 5. Subscriptions and billing, usage metering, rate limits.
 6. Deployment, observability, CI.
 
-**Open:** auth provider, hosting, the final bundle identifier (`com.personalassistant.cally`
-is a placeholder until a company domain is chosen), and the default model (currently `claude-opus-5-5` at low
+**Open:** auth provider, hosting, and the default model (currently `claude-opus-5-5` at low
 effort; measure time-to-first-sentence against cheaper, faster models before launch).
 
 ## Privacy position

@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.personalassistant.cally",
+      "bundleIdentifier": "net.creativelogik.apps.cally",
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Cally listens while a voice session is active so you can talk to it hands-free.",
@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "com.personalassistant.cally",
+      "package": "net.creativelogik.apps.cally",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
